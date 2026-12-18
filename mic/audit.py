@@ -1,13 +1,17 @@
 import csv, hashlib, json, re
 from pathlib import Path
 
-TOKEN = re.compile(r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|\b(EQUATION_DUMMY|EQUATION|VLS|VS|VL|V)\s*\(\s*(?:[^,()]+,\s*)?"([^"\n]+)"', re.S)
+TOKEN = re.compile(
+    r'//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\])*"|'
+    r'\b(?:(EQUATION_DUMMY|EQUATION|VL|V)\s*\(\s*|'
+    r'(VLS|VS)\s*\(\s*[^,()"]+,\s*)"([^"\n]+)"', re.S)
 
 def scan(text, name):
     eq, dep = [], []
     current = ''
     for m in TOKEN.finditer(text):
-        op, key = m.groups()
+        direct, scoped, key = m.groups()
+        op = direct or scoped
         if not op:
             continue
         line = text.count('\n', 0, m.start()) + 1
