@@ -2,6 +2,7 @@ import argparse
 from .audit import audit
 from .engine import config, runner
 from .validation import economic
+from .hardware import benchmark
 
 p = argparse.ArgumentParser(prog='mic')
 commands = p.add_subparsers(dest='command', required=True)
@@ -12,6 +13,7 @@ b.add_argument('model', choices=['baseline'])
 b.add_argument('--dry-run', action='store_true')
 config.register(commands)
 runner.register(commands)
+benchmark.register(commands)
 v = commands.add_parser('validate')
 v.add_argument('run_id', nargs='?')
 v.add_argument('--all', action='store_true')
@@ -24,9 +26,9 @@ elif args.command == 'audit':
 elif args.command == 'doctor':
     from .doctor import doctor
     raise SystemExit(doctor())
-elif args.command in ('config','run'):
+elif args.command in ('config','run','benchmark'):
     try:
-        (config if args.command=='config' else runner).run(args)
+        {'config':config,'run':runner,'benchmark':benchmark}[args.command].run(args)
     except (ValueError, OSError, IndexError) as exc:
         p.error(str(exc))
 else:
