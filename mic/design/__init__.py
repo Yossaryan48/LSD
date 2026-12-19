@@ -15,16 +15,40 @@ def plan(factors,seeds,steps,baseline,profile='macro'):
         if not re.fullmatch(r'[A-Za-z_]\w*(?:[.][A-Za-z_]\w*)*',name): raise ValueError(name)
         if not isinstance(levels,list) or not levels or any(type(x) not in (int,float) or not math.isfinite(x) for x in levels) or len(set(levels))!=len(levels):
             raise ValueError('Expected unique finite numeric levels: '+name)
-        grid[name] = sorted(0 if x==0 else x for x in levels)
+        grid[name] = sorted(int(x) if isinstance(x,float) and x.is_integer() else x for x in levels)
     n = math.prod(map(len,grid.values()))
     spec = dict(schema=1,baseline=baseline,steps=steps,profile=profile,seeds=sorted(seeds),factors=grid)
     return dict(**spec,experiment_id=key(spec),configurations=n,jobs=n*len(seeds),status='PLANNED')
+
+def bind(m):
+    from ..engine.config import MODEL, LSDConfig, profiles
+    files = {p.name:p for p in MODEL.glob('*.lsd') if p.is_file()}
+    if m['baseline'] not in files: raise ValueError('Unknown LSD filename: '+m['baseline'])
+    c = LSDConfig.load(files[m['baseline']])
+    c.set('SIM_NUM',1)
+    c.set('SEED',max(m['seeds']))
+    c.set('MAX_STEP',m['steps'])
+    for name,levels in m['factors'].items():
+        if name.count('.')!=1: raise ValueError('Expected Object.Parameter: '+name)
+        i = c.index(name)
+        original = c.lines[i]
+        for value in levels:
+            if float(value)!=value: raise ValueError('Inexact LSD value: '+name)
+            c.set(name,value)
+            c.lines[i] = original
+            del c.changes[name]
+        c.set(name,levels[0])
+    profiles.apply(c,m['profile'])
+    binding = dict(type='LSD_VALIDATED',config_sha256=hashlib.sha256(c.raw).hexdigest(),parameters_checked=len(m['factors']))
+    return dict(m,schema=2,binding=binding,experiment_id=key([2,m['experiment_id'],binding]))
 
 def rows(m):
     grid = m['factors']
     for values in itertools.product(*grid.values()):
         params = dict(zip(grid,values))
-        pid = key([m['baseline'],params])
+        identity = [m['baseline'],params]
+        if 'binding' in m: identity.append(m['binding']['config_sha256'])
+        pid = key(identity)
         for seed in m['seeds']:
             yield [m['experiment_id'],pid,seed,m['steps'],m['profile'],*values]
 
