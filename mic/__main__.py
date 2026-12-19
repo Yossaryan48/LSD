@@ -1,6 +1,7 @@
 import argparse
 from .audit import audit
 from .engine import config, runner
+from .validation import economic
 
 p = argparse.ArgumentParser(prog='mic')
 commands = p.add_subparsers(dest='command', required=True)
@@ -11,8 +12,14 @@ b.add_argument('model', choices=['baseline'])
 b.add_argument('--dry-run', action='store_true')
 config.register(commands)
 runner.register(commands)
+v = commands.add_parser('validate')
+v.add_argument('run_id', nargs='?')
+v.add_argument('--all', action='store_true')
 args = p.parse_args()
-if args.command == 'audit':
+if args.command == 'validate':
+    if bool(args.run_id)==args.all: p.error('Specify run_id or --all')
+    raise SystemExit(economic.run(args.run_id))
+elif args.command == 'audit':
     print(audit())
 elif args.command == 'doctor':
     from .doctor import doctor
