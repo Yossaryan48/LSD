@@ -1,6 +1,6 @@
 import argparse
 from .audit import audit
-from .engine import config
+from .engine import config, runner
 
 p = argparse.ArgumentParser(prog='mic')
 commands = p.add_subparsers(dest='command', required=True)
@@ -10,15 +10,16 @@ b = commands.add_parser('build')
 b.add_argument('model', choices=['baseline'])
 b.add_argument('--dry-run', action='store_true')
 config.register(commands)
+runner.register(commands)
 args = p.parse_args()
 if args.command == 'audit':
     print(audit())
 elif args.command == 'doctor':
     from .doctor import doctor
     raise SystemExit(doctor())
-elif args.command == 'config':
+elif args.command in ('config','run'):
     try:
-        config.run(args)
+        (config if args.command=='config' else runner).run(args)
     except (ValueError, OSError, IndexError) as exc:
         p.error(str(exc))
 else:
