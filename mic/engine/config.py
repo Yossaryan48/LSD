@@ -1,6 +1,7 @@
 import hashlib, json, math, re, tempfile
 from pathlib import Path
 from collections import Counter
+from . import profiles
 
 ROOT = Path(__file__).resolve().parents[2]
 MODEL = ROOT / 'Example/SantAnna/K+S-labor'
@@ -16,6 +17,7 @@ class LSDConfig:
                 raise ValueError(token)
             return rows.index(token)
         start, end, eq, stop = map(unique, (b'DATA', b'DESCRIPTION', b'EQ_FILE', b'END_EQ_FILE'))
+        self.start = start
         if not start < end < eq < stop:
             raise ValueError('Section order')
         self.fields, self.changes, self.counts = {}, {}, Counter()
@@ -71,6 +73,7 @@ def register(commands):
     sub.add_parser('inspect').add_argument('source')
     p = sub.add_parser('create')
     p.add_argument('source')
+    p.add_argument('--profile',choices=('reference','macro'),default='reference')
     for flag,key in zip(('--simulations','--seed','--steps'),CONTROLS): p.add_argument(flag,dest=key)
     p.add_argument('--set',action='append',default=[])
 
@@ -87,7 +90,9 @@ def run(args):
             key,value = spec.split('=',1)
             if '.' not in key: raise ValueError('Expected Object.Parameter')
             c.set(key,value)
-    report = dict(source=args.source,records=c.counts,controls={k:c.get(k) for k in CONTROLS},changes=c.changes,input_sha256=hashlib.sha256(c.raw).hexdigest(),output_sha256=hashlib.sha256(c.render()).hexdigest())
+    profile = getattr(args,'profile','reference')
+    output = profiles.apply(c,profile)
+    report = dict(profile=profile,output_profile=output,source=args.source,records=c.counts,controls={k:c.get(k) for k in CONTROLS},changes=c.changes,input_sha256=hashlib.sha256(c.raw).hexdigest(),output_sha256=hashlib.sha256(c.render()).hexdigest())
     text = json.dumps(report,indent=2)
     if args.action=='create':
         base = ROOT/'runtime/configs'
