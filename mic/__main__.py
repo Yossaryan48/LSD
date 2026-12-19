@@ -4,9 +4,11 @@ from .engine import config, runner
 from .validation import economic
 from .hardware import benchmark
 from .design import __main__ as design
+from . import registry
 
 p = argparse.ArgumentParser(prog='mic')
 commands = p.add_subparsers(dest='command', required=True)
+registry.register(commands.add_parser('registry'))
 commands.add_parser('audit')
 commands.add_parser('doctor')
 b = commands.add_parser('build')
@@ -20,7 +22,9 @@ v = commands.add_parser('validate')
 v.add_argument('run_id', nargs='?')
 v.add_argument('--all', action='store_true')
 args = p.parse_args()
-if args.command == 'plan':
+if args.command == 'registry':
+    registry.main(p,args)
+elif args.command == 'plan':
     design.run(p,args)
 elif args.command == 'validate':
     if bool(args.run_id)==args.all: p.error('Specify run_id or --all')
